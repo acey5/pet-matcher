@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pet Matcher — ペット診断</title>
+  <style>
+    :root { --bg:#f8fafc; --fg:#0f172a; --muted:#475569; --primary:#2563eb; --card:#ffffff; --border:#e2e8f0; }
+    *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial; background:linear-gradient(#fff,#f6f9ff); color:var(--fg);} 
+    header{position:sticky;top:0;background:rgba(255,255,255,.8);backdrop-filter:saturate(180%) blur(16px);border-bottom:1px solid var(--border)}
+    .wrap{max-width:900px;margin:0 auto;padding:16px}
+    h1{font-size:20px;margin:0}
+    .hero{display:grid;grid-template-columns:1fr;gap:16px;margin:24px 0}
+    @media(min-width:900px){.hero{grid-template-columns:1.1fr .9fr}}
+    .btn{display:inline-flex;align-items:center;gap:.5rem;padding:.8rem 1.1rem;border-radius:14px;border:1px solid var(--border);background:#fff;cursor:pointer;font-weight:600}
+    .btn.primary{background:var(--primary);color:white;border-color:transparent}
+    .btn:disabled{opacity:.6;cursor:not-allowed}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 6px 18px rgba(2,6,23,.05)}
+    .card h3{margin:0 0 .25rem}
+    .card .body{padding:16px}
+    .choice{width:100%;text-align:left;padding:14px;border-radius:12px;border:1px solid var(--border);background:white;cursor:pointer}
+    .choice:hover{box-shadow:0 8px 24px rgba(2,6,23,.08)}
+    .muted{color:var(--muted);font-size:14px}
+    .q-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;color:var(--muted);font-size:14px}
+    .progress{height:8px;border-radius:999px;background:#eef2ff;overflow:hidden}
+    .bar{height:100%;background:var(--primary);width:0%}
+    footer{border-top:1px solid var(--border);margin-top:32px;padding-top:16px;font-size:12px;color:var(--muted)}
+    .grid{display:grid;gap:12px}
+    @media(min-width:780px){.grid.cols-2{grid-template-columns:1fr 1fr}}
+    .tag{display:inline-block;padding:.25rem .6rem;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-weight:600;font-size:12px;border:1px solid #dbeafe}
+    .hidden{display:none}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap" style="display:flex;align-items:center;gap:12px">
+      <div style="font-size:22px">🐾</div>
+      <h1>Pet Matcher — ペット診断</h1>
+      <div style="margin-left:auto;display:flex;gap:8px">
+        <button class="btn" id="resetBtn">リセット</button>
+        <button class="btn" id="shareBtn">結果を共有</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <h2 style="margin:.2rem 0;font-size:28px">あなたに合うペット、<span style="color:var(--primary)">ズバッと診断。</span></h2>
+        <p class="muted">生活スタイル・住環境・好みから、相性の良いペット候補を提案します。全6問・約1分。</p>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn primary" id="startBtn">診断をはじめる</button>
+          <a class="btn" href="#about">このサイトについて</a>
+        </div>
+      </div>
+      <div class="card">
+        <div class="body">
+          <h3 id="about">このサイトについて</h3>
+          <p class="muted">このページは <strong>1ファイルのHTML</strong> だけで動きます。サーバーもビルドも不要。GitHub Pages などにアップするだけで公開できます。</p>
+          <ul class="muted">
+            <li>結果は同じ端末に自動保存（途中再開OK）</li>
+            <li>質問や重みづけはHTMLの下部の配列を書き換えるだけ</li>
+            <li>著作権フリー。自由に改変・商用可</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="quizWrap" class="hidden">
+      <div class="q-head"><span id="qCount">質問 1 / 6</span><span id="pct">0%</span></div>
+      <div class="progress"><div id="bar" class="bar"></div></div>
+      <div class="card" style="margin-top:12px">
+        <div class="body">
+          <h3 id="qText">—</h3>
+          <div id="choices" class="grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="resultWrap" class="hidden" style="margin-top:16px">
+      <h3>診断結果</h3>
+      <div id="resultGrid" class="grid cols-2"></div>
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn primary" id="retryBtn">もう一度診断</button>
+        <button class="btn" id="homeBtn">はじめから</button>
+      </div>
+    </section>
+
+    <footer>
+      免責事項：飼育開始前に各自治体の条例、賃貸契約の飼育可否、輸入規制、動物取扱業の規定等をご確認ください。健康・費用・世話の継続性も十分ご検討ください。
+    </footer>
+  </main>
+
+  <script>
+    // ===== データ =====
+    const PETS = [
+      { key:"dog", name:"犬", blurb:"忠実でアクティブ。散歩やトレーニングを一緒に楽しめる相棒。", care:"毎日の散歩、しつけ、十分な遊び時間が必要。" },
+      { key:"cat", name:"猫", blurb:"自由気まま。家の中で穏やかに過ごす相棒。", care:"トイレ・爪とぎ・適度な遊び・定期的なブラッシング。" },
+      { key:"rabbit", name:"うさぎ", blurb:"静かで愛らしい。丁寧なお世話が楽しいタイプ。", care:"広めのサークル、牧草中心の食事、齧り木と室内温度管理。" },
+      { key:"hamster", name:"ハムスター", blurb:"小さくて観察が楽しい夜行性の相棒。", care:"回し車・巣材・定期的な掃除。触れ合いは短時間を心がける。" },
+      { key:"fish", name:"熱帯魚", blurb:"静かに癒やされるアクアリウムライフ。", care:"水質・水温管理、定期的な水替えと給餌。" },
+      { key:"bird", name:"小鳥", blurb:"さえずりとコミュニケーションが魅力。", care:"放鳥時間、止まり木、嘴・爪のケア、音への配慮。" },
+      { key:"reptile", name:"爬虫類", blurb:"落ち着いて観察できるクールな相棒。", care:"紫外線・保温・湿度など環境づくりが重要。" },
+    ];
+
+    const QUESTIONS = [
+      { id:"time", text:"毎日ペットに使える時間は？", options:[
+        { label:"15分以下", w:{ fish:2, hamster:2, reptile:1 } },
+        { label:"30〜60分", w:{ cat:2, bird:1, hamster:1 } },
+        { label:"1〜2時間", w:{ dog:2, cat:1, rabbit:1 } },
+        { label:"2時間以上", w:{ dog:3, bird:1 } },
+      ]},
+      { id:"space", text:"住環境の広さ・音の許容は？", options:[
+        { label:"ワンルームで静かに暮らしたい", w:{ fish:2, hamster:2, reptile:1 } },
+        { label:"普通のマンション・多少の音OK", w:{ cat:2, rabbit:1, bird:1 } },
+        { label:"庭や広い公園が身近", w:{ dog:3, bird:1 } },
+      ]},
+      { id:"active", text:"一緒にどれくらいアクティブに動きたい？", options:[
+        { label:"基本は観賞・まったり", w:{ fish:2, reptile:2 } },
+        { label:"ほどほどに遊べればOK", w:{ cat:2, rabbit:1, bird:1 } },
+        { label:"毎日外で運動したい！", w:{ dog:3 } },
+      ]},
+      { id:"budget", text:"月の維持費の目安は？", options:[
+        { label:"〜3,000円", w:{ fish:2, hamster:2 } },
+        { label:"〜8,000円", w:{ cat:2, rabbit:1, bird:1 } },
+        { label:"1万円以上OK", w:{ dog:3, reptile:1 } },
+      ]},
+      { id:"allergy", text:"家族や同居人のアレルギーは？", options:[
+        { label:"毛・羽アレルギーが心配", w:{ fish:2, reptile:2 } },
+        { label:"特になし/対策できる", w:{ dog:1, cat:1, bird:1, rabbit:1 } },
+      ]},
+      { id:"handling", text:"抱っこ・触れ合いの希望は？", options:[
+        { label:"見るだけで満足", w:{ fish:2, reptile:2 } },
+        { label:"たまに触れ合えれば十分", w:{ hamster:1, rabbit:1, bird:1 } },
+        { label:"しっかり触れ合いたい", w:{ dog:2, cat:2 } },
+      ]},
+    ];
+
+    // ===== 状態 =====
+    const state = { step:0, scores: emptyScores(), answers: {} };
+
+    const els = {
+      quizWrap: document.getElementById('quizWrap'),
+      resultWrap: document.getElementById('resultWrap'),
+      resultGrid: document.getElementById('resultGrid'),
+      qText: document.getElementById('qText'),
+      qCount: document.getElementById('qCount'),
+      pct: document.getElementById('pct'),
+      bar: document.getElementById('bar'),
+      choices: document.getElementById('choices'),
+      startBtn: document.getElementById('startBtn'),
+      retryBtn: document.getElementById('retryBtn'),
+      homeBtn: document.getElementById('homeBtn'),
+      shareBtn: document.getElementById('shareBtn'),
+      resetBtn: document.getElementById('resetBtn'),
+    };
+
+    function emptyScores(){ return Object.fromEntries(PETS.map(p=>[p.key,0])); }
+    function mergeScores(base,add){ const n={...base}; for(const k in add){ n[k]=(n[k]||0)+(add[k]||0) } return n }
+
+    function save(){ localStorage.setItem('petmatcher-html', JSON.stringify(state)); }
+    function load(){ try{ const s=JSON.parse(localStorage.getItem('petmatcher-html')||'{}'); if(s){ state.step=s.step||0; state.scores=s.scores||emptyScores(); state.answers=s.answers||{} } }catch(e){} }
+
+    function start(){ state.step=1; state.scores=emptyScores(); state.answers={}; render(); save(); }
+    function reset(){ state.step=0; state.scores=emptyScores(); state.answers={}; render(); save(); }
+
+    function render(){
+      const total = QUESTIONS.length;
+      if(state.step===0){ els.quizWrap.classList.add('hidden'); els.resultWrap.classList.add('hidden'); return; }
+      if(state.step>=1 && state.step<=total){
+        els.quizWrap.classList.remove('hidden'); els.resultWrap.classList.add('hidden');
+        const q = QUESTIONS[state.step-1];
+        els.qText.textContent = q.text;
+        els.qCount.textContent = `質問 ${state.step} / ${total}`;
+        const progress = Math.round(((state.step-1)/total)*100);
+        els.pct.textContent = progress+"%";
+        els.bar.style.width = progress+"%";
+        els.choices.innerHTML='';
+        q.options.forEach(opt=>{
+          const b=document.createElement('button'); b.className='choice'; b.textContent=opt.label;
+          b.onclick=()=>{ state.answers[q.id]=opt.label; state.scores=mergeScores(state.scores,opt.w||{}); state.step++; save(); render(); };
+          els.choices.appendChild(b);
+        });
+        return;
+      }
+      // result
+      els.quizWrap.classList.add('hidden'); els.resultWrap.classList.remove('hidden');
+      const entries = Object.entries(state.scores).sort((a,b)=>b[1]-a[1]);
+      const best = entries.length? entries[0][1]: 0;
+      const picks = entries.filter(([k,v])=>v===best && v>0).map(([k])=>k);
+      els.resultGrid.innerHTML = picks.map(k=>{
+        const p=PETS.find(x=>x.key===k);
+        return `<div class="card"><div class="body"><div class="tag">おすすめ</div><h3>${p.name}</h3><p>${p.blurb}</p><p class="muted">お世話のポイント：${p.care}</p></div></div>`
+      }).join('') || '<p class="muted">データが足りません。もう一度お試しください。</p>';
+    }
+
+    els.startBtn.onclick = start;
+    els.retryBtn.onclick = ()=>{ state.step=1; state.scores=emptyScores(); render(); save(); };
+    els.homeBtn.onclick = reset;
+    els.resetBtn.onclick = reset;
+    els.shareBtn.onclick = async ()=>{
+      const entries = Object.entries(state.scores).sort((a,b)=>b[1]-a[1]);
+      const best = entries.length? entries[0][1]: 0;
+      const picks = entries.filter(([k,v])=>v===best && v>0).map(([k])=>PETS.find(p=>p.key===k).name);
+      const text = `#ペット診断 わたしに合うのは「${picks.join('・')||'—'}」かも！`;
+      if(navigator.share){ await navigator.share({ title:'Pet Matcher', text, url:location.href }); }
+      else { navigator.clipboard.writeText(text+' '+location.href); alert('結果テキストをコピーしました！'); }
+    };
+
+    load(); render();
+  </script>
+</body>
+</html>
